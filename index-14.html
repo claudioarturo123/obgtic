@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Precio">
+<title>Calculadora de precio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --bg:#f6f5f2; --card:#fff; --ink:#151515; --mute:#7a7a75; --line:#e6e4de;
+  --min:#b45309; --ideal:#15803d; --great:#6d28d9; --accent:#151515; --bad:#b91c1c;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#101010; --card:#1a1a1a; --ink:#f2f1ed; --mute:#8d8c86; --line:#2a2a28;
+        --min:#f59e0b; --ideal:#4ade80; --great:#a78bfa; --accent:#f2f1ed; --bad:#f87171}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:max(16px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));}
+main{max-width:460px;margin:0 auto}
+h1{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);font-weight:600;margin:4px 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+label.l{display:block;font-size:12px;color:var(--mute);margin-bottom:6px}
+.money{display:flex;align-items:center;gap:6px;font-size:40px;font-weight:700;letter-spacing:-.02em}
+.money span{color:var(--mute);font-weight:500}
+input{font:inherit;color:inherit;background:transparent;border:0;outline:0;width:100%;min-width:0}
+.money input{font-size:40px;font-weight:700;letter-spacing:-.02em}
+::placeholder{color:var(--line)}
+.tiers{display:grid;gap:10px;margin-bottom:12px}
+.tier{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;align-items:center;
+  background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:16px;padding:14px 16px}
+.tier:active{transform:scale(.99)}
+.tier .n{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.tier .n b{color:var(--c)}
+.tier .s{font-size:12px;color:var(--mute);margin-top:2px}
+.tier .p{font-size:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tier.copied .p{color:var(--c)}
+.empty .p{color:var(--line)}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px}
+summary{list-style:none;cursor:pointer;padding:14px 16px;font-weight:600;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";color:var(--mute)}
+details[open] summary::after{content:"－"}
+.body{padding:0 16px 16px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:600;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.field input{font-size:18px;font-weight:600}
+.btn{all:unset;cursor:pointer;text-align:center;background:var(--accent);color:var(--bg);border-radius:12px;padding:12px;font-weight:600;display:block;margin-top:10px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:active{opacity:.8}
+.item{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.item button{all:unset;cursor:pointer;color:var(--mute);padding:0 4px}
+.hint{font-size:12px;color:var(--mute);margin:8px 0 0}
+.good{color:var(--ideal)} .warn{color:var(--min)} .bad{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);background:var(--accent);color:var(--bg);
+  padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Precio de reventa</h1>
+
+  <div class="card">
+    <label class="l" for="cost">Precio de compra</label>
+    <div class="money"><span>$</span><input id="cost" inputmode="numeric" autocomplete="off" placeholder="0" autofocus></div>
+  </div>
+
+  <div class="tiers" id="tiers"></div>
+
+  <details id="check">
+    <summary>¿Y si lo publico a…?</summary>
+    <div class="body">
+      <div class="field"><input id="myprice" inputmode="numeric" placeholder="Precio que pensabas poner"></div>
+      <div id="checkout" style="margin-top:8px"></div>
+    </div>
+  </details>
+
+  <details id="ladder">
+    <summary>Plan de bajas</summary>
+    <div class="body"><div id="ladderout"></div>
+      <p class="hint" id="ladderhint"></p></div>
+  </details>
+
+  <details id="list">
+    <summary>Compras de hoy <span id="count" class="pill" style="margin-left:auto;margin-right:8px">0</span></summary>
+    <div class="body">
+      <div class="field"><input id="iname" placeholder="Nombre del objeto" autocomplete="off"></div>
+      <button class="btn" id="add">Guardar con costo e ideal</button>
+      <div id="items"></div>
+      <button class="btn ghost" id="copyall">Copiar para pegar en Excel</button>
+      <button class="btn ghost" id="clear">Vaciar lista</button>
+      <p class="hint">Se copian columnas: Fecha · Objeto · Costo · Precio publicado — en el mismo orden que tu hoja “Compras y Ventas”.</p>
+    </div>
+  </details>
+
+  <details id="settings">
+    <summary>Ajustes</summary>
+    <div class="body">
+      <div class="grid">
+        <div><label class="l">ROI mínimo %</label><div class="field"><input data-k="min" inputmode="numeric"></div></div>
+        <div><label class="l">ROI ideal %</label><div class="field"><input data-k="ideal" inputmode="numeric"></div></div>
+        <div><label class="l">ROI excelente %</label><div class="field"><input data-k="great" inputmode="numeric"></div></div>
+        <div><label class="l">Redondear a $</label><div class="field"><input data-k="step" inputmode="numeric"></div></div>
+        <div><label class="l">Comisión/envío %</label><div class="field"><input data-k="fee" inputmode="decimal"></div></div>
+        <div><label class="l">Baja por paso %</label><div class="field"><input data-k="drop" inputmode="numeric"></div></div>
+        <div><label class="l">Días entre bajas</label><div class="field"><input data-k="days" inputmode="numeric"></div></div>
+      </div>
+      <button class="btn ghost" id="reset">Restaurar valores</button>
+      <p class="hint">Los precios siempre se redondean hacia arriba, así el ROI real nunca queda bajo el objetivo.</p>
+    </div>
+  </details>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const DEF={min:30,ideal:200,great:300,step:500,fee:0,drop:10,days:7};
+let S={...DEF};
+const $=s=>document.querySelector(s);
+const store={
+  get(k,f){try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+S={...DEF,...store.get('settings',{})};
+let items=store.get('items',[]);
+
+const fmt=n=>'$'+Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+const num=s=>parseInt(String(s).replace(/\D/g,''),10)||0;
+const feeF=()=>Math.min(S.fee,90)/100;
+
+// Núcleo: precio = costo*(1+ROI)/(1-comisión), redondeado hacia arriba al múltiplo
+function priceFor(cost,roi){
+  const raw=cost*(1+roi/100)/(1-feeF());
+  const st=Math.max(1,S.step);
+  return Math.ceil(raw/st-1e-9)*st;
+}
+function roiAt(cost,price){return cost>0?(price*(1-feeF())-cost)/cost*100:0}
+const pct=r=>Math.round(r)+'%';
+
+const TIERS=[
+  {k:'min',  name:'Mínimo',    c:'var(--min)'},
+  {k:'ideal',name:'Ideal',     c:'var(--ideal)'},
+  {k:'great',name:'Excelente', c:'var(--great)'}
+];
+
+function render(){
+  const cost=num($('#cost').value);
+  // Tiers
+  $('#tiers').innerHTML=TIERS.map(t=>{
+    const roi=S[t.k];
+    if(!cost) return `<button class="tier empty" style="--c:${t.c}"><div><div class="n"><b>${t.name}</b> · ${roi}% ROI</div><div class="s">&nbsp;</div></div><div class="p">$ —</div></button>`;
+    const p=priceFor(cost,roi);
+    return `<button class="tier" data-p="${p}" style="--c:${t.c}"><div><div class="n"><b>${t.name}</b> · ${roi}% ROI</div><div class="s">ganas ${fmt(p*(1-feeF())-cost)} · ROI real ${pct(roiAt(cost,p))}</div></div><div class="p">${fmt(p)}</div></button>`;
+  }).join('');
+
+  // Mi precio
+  const my=num($('#myprice').value);
+  let out='';
+  if(cost&&my){
+    const g=my*(1-feeF())-cost, r=roiAt(cost,my);
+    const cls=r>=S.ideal?'good':r>=S.min?'warn':'bad';
+    const tag=r>=S.great?'Excelente':r>=S.ideal?'Ideal':r>=S.min?'Aceptable':'Bajo el mínimo';
+    out=`<div class="row"><span>ROI</span><b class="${cls}">${pct(r)} · ${tag}</b></div>
+         <div class="row"><span>Ganancia</span><b class="${g<0?'bad':''}">${fmt(g)}</b></div>`;
+  }
+  $('#checkout').innerHTML=out;
+
+  // Plan de bajas: parte del ideal, baja X% cada N días, nunca bajo el piso (ROI mínimo)
+  let lo='';
+  if(cost){
+    const floor=priceFor(cost,S.min), st=Math.max(1,S.step);
+    let p=priceFor(cost,S.ideal), d=0, guard=0;
+    while(guard++<12){
+      const hitFloor=p<=floor;
+      lo+=`<div class="row"><span>Día ${d}</span><span><b>${fmt(p)}</b> <small>· ROI ${pct(roiAt(cost,p))}</small></span></div>`;
+      if(hitFloor)break;
+      let n=Math.round(p*(1-S.drop/100)/st)*st;
+      if(n>=p)n=p-st;
+      p=Math.max(floor,n); d+=S.days;
+    }
+    $('#ladderhint').textContent=`Baja ${S.drop}% cada ${S.days} días. El piso es el precio mínimo (${fmt(floor)}).`;
+  } else $('#ladderhint').textContent='Ingresa un costo arriba.';
+  $('#ladderout').innerHTML=lo;
+
+  // Lista
+  $('#count').textContent=items.length;
+  $('#items').innerHTML=items.map((it,i)=>`<div class="item"><span>${esc(it.name)}<br><small style="color:var(--mute)">costo ${fmt(it.cost)}</small></span><span><b>${fmt(it.price)}</b> <button data-del="${i}">✕</button></span></div>`).join('');
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),1400)}
+async function copy(text,msg){
+  try{await navigator.clipboard.writeText(text)}catch(e){
+    const a=document.createElement('textarea');a.value=text;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){};a.remove();
+  }
+  toast(msg);
+}
+
+// Inputs de dinero: formatea con puntos mientras se escribe
+function moneyInput(el){el.addEventListener('input',()=>{const n=num(el.value);el.value=n?fmt(n).slice(1):'';render()})}
+moneyInput($('#cost'));moneyInput($('#myprice'));
+
+$('#tiers').addEventListener('click',e=>{
+  const b=e.target.closest('.tier');if(!b||!b.dataset.p)return;
+  copy(b.dataset.p,'Copiado '+fmt(b.dataset.p));
+});
+
+// Lista
+$('#add').onclick=()=>{
+  const cost=num($('#cost').value);if(!cost){toast('Pon el costo arriba');return}
+  items.push({name:$('#iname').value.trim()||'Sin nombre',cost,price:priceFor(cost,S.ideal)});
+  store.set('items',items);$('#iname').value='';render();toast('Guardado');
+};
+$('#items').addEventListener('click',e=>{const i=e.target.dataset.del;if(i!==undefined){items.splice(+i,1);store.set('items',items);render()}});
+$('#copyall').onclick=()=>{
+  if(!items.length)return toast('Lista vacía');
+  const d=new Date(),f=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  copy(items.map(i=>[f,i.name,i.cost,i.price].join('\t')).join('\n'),'Copiado, pega en Excel');
+};
+$('#clear').onclick=()=>{if(items.length&&confirm('¿Vaciar la lista?')){items=[];store.set('items',items);render()}};
+
+// Ajustes
+function loadSettings(){document.querySelectorAll('[data-k]').forEach(i=>i.value=S[i.dataset.k])}
+document.querySelectorAll('[data-k]').forEach(i=>i.addEventListener('input',()=>{
+  const v=parseFloat(String(i.value).replace(',','.'));
+  if(!isNaN(v)&&v>=0){S[i.dataset.k]=v;store.set('settings',S);render()}
+}));
+$('#reset').onclick=()=>{S={...DEF};store.set('settings',S);loadSettings();render()};
+
+loadSettings();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
